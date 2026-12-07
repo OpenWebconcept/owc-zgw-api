@@ -66,10 +66,36 @@ abstract class Endpoint
         );
 
         if ($filter) {
-            $uri = \OWC\ZGW\add_query_arg($filter->getParameters(), $uri);
+            $uri = \OWC\ZGW\add_query_arg($this->encodeQueryParameters($filter->getParameters()), $uri);
         }
 
         return $uri;
+    }
+
+    /**
+     * add_query_arg() does not encode the values it is given (same as WordPress core).
+     * Unencoded reserved characters like '#' or '&' would otherwise truncate the query
+     * or inject extra parameters, e.g. dropping the BSN/KVK filter.
+     *
+     * @param array<mixed> $parameters
+     * @return array<mixed>
+     *
+     * @since NEXT
+     */
+    protected function encodeQueryParameters(array $parameters): array
+    {
+        return array_map(function ($value) {
+            if (is_array($value)) {
+                return $this->encodeQueryParameters($value);
+            }
+
+            // Leave booleans and null untouched, add_query_arg() relies on false to remove a parameter.
+            if (is_bool($value) || is_null($value)) {
+                return $value;
+            }
+
+            return rawurlencode((string) $value);
+        }, $parameters);
     }
 
     protected function buildUriWithExpand(string $uri, ?Filter\AbstractFilter $filter = null): string
